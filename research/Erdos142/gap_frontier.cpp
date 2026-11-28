@@ -8,6 +8,7 @@
 #include <numeric>
 #include <chrono>
 #include <cstdio>
+#include <csignal>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -17,6 +18,11 @@
 
 using Gaps = std::vector<int>;
 using Clock = std::chrono::steady_clock;
+
+namespace {
+volatile std::sig_atomic_t interrupted = 0;
+void request_checkpoint(int) { interrupted = 1; }
+}
 
 bool below(const Gaps& a, const Gaps& b) {
     for (size_t i = 0; i < a.size(); ++i)
@@ -212,11 +218,16 @@ public:
     explicit Frontier(int size) : n(size), hole_limit(n*(n-1)*(n-2)/6),
         gaps(n-1,1), positions(n), index(n+hole_limit+1,-1) {}
 
-    void run(const std::string& output) {
+    bool run(const std::string& output) {
         const auto checkpoint=output+".checkpoint";
         restore(checkpoint);
         auto saved=Clock::now();
         while (!pending.empty()) {
+            if (interrupted) {
+                save(checkpoint);
+                std::cerr << "paused n=" << n << " nodes=" << nodes << std::endl;
+                return false;
+            }
             Node next=std::move(pending.back());
             pending.pop_back();
             gaps=std::move(next.lower);
@@ -249,6 +260,7 @@ public:
         std::remove(checkpoint.c_str());
         std::cout << "n=" << n << " frontier=" << minima.size() << " shortest=" << shortest
                   << " longest=" << longest << " nodes=" << nodes << std::endl;
+        return true;
     }
 };
 
@@ -256,5 +268,8 @@ int main(int argc, char** argv) {
     if (argc!=3) { std::cerr << "usage: gap_frontier N OUTPUT\n"; return 2; }
     int n=std::stoi(argv[1]);
     if(n<2 || n>20) { std::cerr << "supported N is 2 through 20\n"; return 2; }
-    Frontier(n).run(argv[2]);
+    std::signal(SIGINT, request_checkpoint);
+    std::signal(SIGTERM, request_checkpoint);
+    std::signal(SIGHUP, request_checkpoint);
+    return Frontier(n).run(argv[2]) ? 0 : 75;
 }
