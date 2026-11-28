@@ -14,7 +14,10 @@ point and its common difference. -/
 def triples (S : Finset ℕ) (color : ℕ → α) := ((S ×ˢ range (S.sup id+1)).filter fun p =>
   0 < p.2 ∧ vertices p ⊆ S ∧ color p.1 = color (p.1+p.2) ∧ color p.1 = color (p.1+2*p.2))
 
-private theorem in_triples {S : Finset ℕ} {c : ℕ → α} {a d : ℕ}
+/-- All increasing three-term progressions, before a coloring is applied. -/
+def allTriples (S : Finset ℕ) := triples S (fun _ => true)
+
+theorem mem_of_triple {S : Finset ℕ} {c : ℕ → α} {a d : ℕ}
     (hd : 0 < d) (ha : a ∈ S) (hb : a+d ∈ S) (hc : a+2*d ∈ S)
     (h1 : c a = c (a+d)) (h2 : c a = c (a+2*d)) : (a,d) ∈ triples S c := by
   have top : a+2*d ≤ S.sup id := le_sup (f := id) hc
@@ -43,7 +46,7 @@ private theorem sample_bound {N : ℕ} {S U : Finset ℕ} (c : ℕ → α)
     obtain ⟨hc,cc⟩ := mem_filter.mp h2
     have vsub : vertices (a,d) ⊆ U := insert_subset (sdiff_subset ha)
       (insert_subset (sdiff_subset hb) (singleton_subset_iff.mpr (sdiff_subset hc)))
-    have p := in_triples hd (sub (sdiff_subset ha)) (sub (sdiff_subset hb)) (sub (sdiff_subset hc))
+    have p := mem_of_triple hd (sub (sdiff_subset ha)) (sub (sdiff_subset hb)) (sub (sdiff_subset hc))
       (ca.trans cb.symm) (ca.trans cc.symm)
     exact (mem_sdiff.mp ha).2 (mem_image.mpr ⟨(a,d),mem_filter.mpr ⟨p,vsub⟩,rfl⟩)
   have rem := (card_le_card cover).trans (card_biUnion_le_card_mul _ _ _ (fun v _ => small v))
